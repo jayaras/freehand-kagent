@@ -1,4 +1,4 @@
-# A real (small) model served in-cluster through Ollama's OpenAI-compatible Chat Completions API.
+# A small open model that Ollama serves in the cluster through its OpenAI-compatible Chat Completions API.
 # After it starts: kubectl exec -n kagent deploy/ollama -- ollama pull qwen3:1.7b
 apiVersion: apps/v1
 kind: Deployment

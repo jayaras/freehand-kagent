@@ -12,7 +12,7 @@ import (
 // maxFrame matches FreeHand's 16 MiB ACP frame limit, plus room for the newline.
 const maxFrame = 16<<20 + 1
 
-// message is one ACP JSON-RPC frame. Responses carry ID and Result or Error; notifications carry Method.
+// message is one ACP JSON-RPC frame. Responses carry ID and Result or Error. Notifications carry Method.
 type message struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      *int64          `json:"id,omitempty"`
@@ -86,7 +86,7 @@ func (c *conn) wake() {
 }
 
 // next returns the next queued frame. Frames already queued are delivered before a stream error,
-// but not before cancellation: a turn can queue events faster than the sink persists them.
+// but not before cancellation, because a turn can queue events faster than the sink persists them.
 func (c *conn) next(ctx context.Context) (message, error) {
 	for {
 		if err := ctx.Err(); err != nil {
@@ -125,7 +125,7 @@ func (c *conn) send(id *int64, method string, params any) error {
 	return err
 }
 
-// request sends a request and returns its ID; the caller reads the response from next.
+// request sends a request and returns its ID. The caller reads the response from next.
 func (c *conn) request(method string, params any) (int64, error) {
 	c.nextID++
 	id := c.nextID

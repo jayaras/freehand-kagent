@@ -27,7 +27,7 @@ import (
 	"github.com/jayaras/freehand-kagent/internal/freehand"
 )
 
-// dataDir is the Actor's durable volume; it survives snapshot restore and Actor replacement.
+// dataDir is the Actor's durable volume. It survives snapshot restore and Actor replacement.
 const dataDir = "/data"
 
 func main() {

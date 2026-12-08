@@ -1,7 +1,7 @@
 # Local cluster test
 
-Runs the FreeHand harness on kind with the released kagent 1.0.1, Substrate and gVisor,
-against a scripted model, so no API key is needed.
+This guide runs the FreeHand harness on kind with the released kagent 1.0.1, Substrate
+and gVisor. It uses a scripted model, so you need no API key.
 
 ## Cluster and kagent
 
@@ -21,9 +21,9 @@ OPENAI_API_KEY=unused kagent --config .smoke/kagent-cli.yaml install --provider 
 
 | Prompt contains | The model |
 | --- | --- |
-| anything else | runs `echo sandbox-proof; uname -srm; id -u; pwd`, then reports the output |
-| `second turn` | reports whether turn 1's output is in the history it was sent |
+| `second turn` | reports whether turn 1's output is in the history FreeHand sent |
 | `sleep test` | runs `sleep 600`, for cancellation |
+| anything else | runs `echo sandbox-proof; uname -srm; id -u; pwd`, then reports the output |
 
 Its log records whether each request carried the Secret's key or kagent's placeholder.
 
@@ -56,10 +56,10 @@ Point the Agent's `modelConfig` at `ollama-qwen`. `qwen3:1.7b` makes real bash t
 
 ## Unreleased images
 
-To test a local build, run a `kind-registry` container on the kind network, point the node's
-containerd at it (`/etc/containerd/certs.d/localhost:5001/hosts.toml`), and give atelet
-`--localhost-registry-replacement=kind-registry:5000` through the `substrate-atelet` release's
-`atelet.extraArgs`. Then push to `localhost:5001` and use the pushed digest.
+To test a local build, run a `kind-registry` container on the kind network. Point the node's
+containerd at it with `/etc/containerd/certs.d/localhost:5001/hosts.toml`. Add
+`--localhost-registry-replacement=kind-registry:5000` to the `substrate-atelet` release's
+`atelet.extraArgs`. Then push the image to `localhost:5001` and use the pushed digest.
 
 ## Logs
 

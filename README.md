@@ -140,3 +140,7 @@ docker run --rm -e KAGENT_BOOTSTRAP_JSON="$DESC" -v $PWD/.smoke/data:/data kagen
 `--check` validates the configuration and the FreeHand installation, writes the
 FreeHand settings, and exits. Without it the container serves `/readyz` on 8081.
 Turns still need a control plane for the TaskStore.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The image also contains [FreeHand](https://github.com/microsoft/FreeHand), which Microsoft publishes under its own MIT license.

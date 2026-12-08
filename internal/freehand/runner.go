@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -86,8 +87,7 @@ func (r *Runner) Run(ctx context.Context, turn runtime.Turn, sink runtime.EventS
 		}
 	} else if err := c.call(ctx, "session/load", r.sessionParams(sessionID), nil); err != nil {
 		// session/load replays history as session/update frames before its response, and conn.call discards them.
-		var rpc *rpcError
-		if errors.As(err, &rpc) {
+		if _, ok := errors.AsType[*rpcError](err); ok {
 			return runtime.Outcome{}, fmt.Errorf("%w: %v", runtime.ErrSessionAbandoned, err)
 		}
 		return runtime.Outcome{}, proc.explain("load FreeHand session", err)
@@ -175,27 +175,27 @@ func (r *Runner) Run(ctx context.Context, turn runtime.Turn, sink runtime.EventS
 func (r *Runner) logTurnFailure(sessionID string) {
 	raw, err := os.ReadFile(filepath.Join(r.Home, "sessions", sessionID, "log", "journal.jsonl"))
 	if err != nil {
-		r.Logger.Warn("FreeHand turn failed; its journal is unreadable", "session", sessionID, "error", err)
+		r.Logger.Warn("freehand turn failed and its journal is unreadable", "session", sessionID, "error", err)
 		return
 	}
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
+	for _, line := range slices.Backward(lines) {
 		var entry struct {
 			Kind    string `json:"kind"`
 			Status  string `json:"status"`
 			Summary string `json:"summary"`
 		}
-		if json.Unmarshal([]byte(lines[i]), &entry) != nil || entry.Kind != "turn_end" {
+		if json.Unmarshal([]byte(line), &entry) != nil || entry.Kind != "turn_end" {
 			continue
 		}
 		const limit = 4 << 10
 		if len(entry.Summary) > limit {
 			entry.Summary = entry.Summary[:limit]
 		}
-		r.Logger.Warn("FreeHand turn failed", "session", sessionID, "status", entry.Status, "reason", entry.Summary)
+		r.Logger.Warn("freehand turn failed", "session", sessionID, "status", entry.Status, "reason", entry.Summary)
 		return
 	}
-	r.Logger.Warn("FreeHand turn failed without a recorded reason", "session", sessionID)
+	r.Logger.Warn("freehand turn failed without a recorded reason", "session", sessionID)
 }
 
 func (r *Runner) sessionParams(sessionID string) map[string]any {
@@ -330,7 +330,7 @@ func (p *process) stop(logger *slog.Logger) {
 	select {
 	case <-p.exited:
 	case <-time.After(10 * time.Second):
-		logger.Warn("FreeHand did not exit after stdin closed; killing it")
+		logger.Warn("freehand did not exit after stdin closed, killing it")
 	}
 	_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
 	<-p.exited

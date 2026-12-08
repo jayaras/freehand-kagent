@@ -64,4 +64,4 @@ containerd at it with `/etc/containerd/certs.d/localhost:5001/hosts.toml`. Add
 ## Logs
 
 Actors run inside the worker pod (`kagent-default-*` in `kagent`). A failed turn logs
-`FreeHand turn failed` with the provider's reason there.
+`freehand turn failed` with the provider's reason there.

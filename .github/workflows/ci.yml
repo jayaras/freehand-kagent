@@ -29,9 +29,29 @@ jobs:
           "$RUNNER_TEMP/freehand/bin/python" -I patches/acp_backpressure.py \
             "$("$RUNNER_TEMP/freehand/bin/python" -I -c 'import freehand.acp as m; print(m.__file__)')"
           echo "FREEHAND_BIN=$RUNNER_TEMP/freehand/bin/freehand" >> "$GITHUB_ENV"
-      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - run: go vet ./...
-      - run: go test ./... -count=1
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy && git diff --exit-code go.mod go.sum
+      - name: Vet
+        run: go vet ./...
+      # go fix -diff exits 1 when a modernizer would change a file.
+      - name: Check modernizers have nothing left to do
+        run: go fix -diff ./...
+      # The rules come from kagent-workflows' .golangci.yaml, without its Kubernetes API linter.
+      # The formatters include gofmt and gci.
+      - name: Lint
+        run: |
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 fmt --diff ./...
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+      # deadcode exits 0 even when it finds unreachable functions, so the step fails on any
+      # output. -test counts tests as roots, so test helpers aren't reported.
+      - name: Check for unreachable code
+        run: |
+          out=$(go run golang.org/x/tools/cmd/deadcode@v0.51.0 -test ./...)
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
+      - name: Test
+        run: go test ./... -race -count=1
+      - name: Check for known vulnerabilities
+        run: hack/govulncheck.sh
 
   image:
     needs: test

@@ -135,7 +135,7 @@ func newRunner(t *testing.T, model http.Handler) *Runner {
 	return &Runner{
 		Executable: freehandBin(t), Home: home, Workspace: workspace,
 		Environment: append(os.Environ(), "FREEHAND_TEST_KEY=kagent-credential-injected"),
-		CancelGrace: 15 * time.Second, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		CancelGrace: 15 * time.Second, Logger: slog.New(slog.DiscardHandler),
 	}
 }
 

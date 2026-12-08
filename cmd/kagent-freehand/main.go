@@ -14,7 +14,6 @@ import (
 	"time"
 
 	a2atype "github.com/a2aproject/a2a-go/v2/a2a"
-
 	"github.com/kagent-dev/kagent/go/adk/pkg/app"
 	"github.com/kagent-dev/kagent/go/adk/pkg/bootstrap"
 	runtimeconfig "github.com/kagent-dev/kagent/go/adk/pkg/config"
@@ -73,7 +72,7 @@ func run(ctx context.Context, check bool) error {
 		return err
 	}
 	for _, warning := range plan.Warnings {
-		logger.WarnContext(ctx, warning)
+		logger.WarnContext(ctx, "unsupported agent setting", "detail", warning)
 	}
 	executable := cmp.Or(os.Getenv("FREEHAND_BIN"), "freehand")
 	versionCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -82,8 +81,8 @@ func run(ctx context.Context, check bool) error {
 	if err != nil {
 		return fmt.Errorf("run %s --version: %w", executable, err)
 	}
-	logger.InfoContext(ctx, "FreeHand installed", "version", strings.TrimSpace(string(version)),
-		"provider", plan.Settings.Provider, "model", plan.Settings.Model, "mcpServers", len(plan.MCPServers))
+	logger.InfoContext(ctx, "freehand installed", "version", strings.TrimSpace(string(version)),
+		"provider", plan.Settings.Provider, "model", plan.Settings.Model, "mcp_servers", len(plan.MCPServers))
 
 	home, workspace := filepath.Join(dataDir, "freehand"), filepath.Join(dataDir, "workspace")
 	if err := os.MkdirAll(workspace, 0o700); err != nil {

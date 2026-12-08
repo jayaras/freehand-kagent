@@ -13,9 +13,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"google.golang.org/protobuf/proto"
-
 	contract "github.com/kagent-dev/kagent/go/api/bootstrap"
+	"google.golang.org/protobuf/proto"
 )
 
 func main() {

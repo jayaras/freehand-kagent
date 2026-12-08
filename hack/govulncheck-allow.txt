@@ -1,0 +1,12 @@
+# Advisories hack/govulncheck.sh accepts while the adapter reaches them only through package init.
+#
+# These are Ollama server advisories with no fixed version. kagent's adk/pkg/app imports Ollama's
+# client packages, which links them, but the adapter never runs an Ollama server.
+GO-2025-3557
+GO-2025-3558
+GO-2025-3559
+GO-2025-3582
+GO-2025-3689
+GO-2025-3695
+GO-2025-3824
+GO-2025-4251

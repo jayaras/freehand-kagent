@@ -1,0 +1,42 @@
+# Render with the digest that `make push` prints and your Substrate snapshot bucket:
+#   FREEHAND_IMAGE=<registry>/kagent-freehand@sha256:<digest> SNAPSHOT_LOCATION=s3://ate-snapshots/kagent/ \
+#     envsubst < examples/freehand-agent.yaml.tmpl | kubectl apply -f -
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: freehand
+  namespace: kagent
+spec:
+  byo: {}
+  workload:
+    image: ${FREEHAND_IMAGE}
+    command: ["/usr/local/bin/kagent-freehand"]
+  substrate:
+    workerPoolRef:
+      name: kagent-default
+    snapshotPolicy:
+      location: ${SNAPSHOT_LOCATION}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: freehand
+  namespace: kagent
+spec:
+  template:
+    inline:
+      description: FreeHand coding agent with one bash tool
+      # An OpenAI or Anthropic ModelConfig. Its API key Secret reaches the model through the
+      # egress gateway; the image only ever sees a placeholder.
+      modelConfig:
+        name: default-model-config
+      systemPrompt: |
+        You work in /data/workspace. Keep answers short and say what you changed.
+      # Whole-server bindings only: FreeHand cannot limit a server's tools or pause for approval.
+      # tools:
+      #   - mcp:
+      #       server:
+      #         kind: RemoteMCPServer
+      #         name: kagent-tool-server
+  harnessRef:
+    name: freehand

@@ -1,0 +1,129 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/kagent-freehand
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the pinned, patched FreeHand
+        run: |
+          commit=$(sed -n 's/^ARG FREEHAND_COMMIT=//p' Dockerfile)
+          uv venv --python 3.13 "$RUNNER_TEMP/freehand"
+          VIRTUAL_ENV="$RUNNER_TEMP/freehand" uv pip install "freehand-ai @ git+https://github.com/microsoft/FreeHand@${commit}"
+          "$RUNNER_TEMP/freehand/bin/python" -I patches/acp_backpressure.py \
+            "$("$RUNNER_TEMP/freehand/bin/python" -I -c 'import freehand.acp as m; print(m.__file__)')"
+          echo "FREEHAND_BIN=$RUNNER_TEMP/freehand/bin/freehand" >> "$GITHUB_ENV"
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go test ./... -count=1
+
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=edge,branch=main
+            type=sha
+            type=ref,event=pr
+      - name: Build amd64 for in-image tests
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: kagent-freehand:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Runs the suite against the image's FreeHand as the image's user, including the process
+      # reaping test, which kills every process of its uid and so runs only inside the container.
+      - name: Test inside the image
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/smoke/freehand.test" ./internal/freehand
+          chmod 755 "$RUNNER_TEMP/smoke/freehand.test"
+          docker run --rm -e FREEHAND_REAP_TEST=1 -v "$RUNNER_TEMP/smoke:/smoke" -w /tmp \
+            --entrypoint /smoke/freehand.test kagent-freehand:test -test.v -test.count=1
+          docker run --rm --entrypoint bash kagent-freehand:test -lc 'command -v freehand'
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - if: github.event_name != 'pull_request'
+        run: echo "Pushed \`${IMAGE}@${{ steps.push.outputs.digest }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ env.IMAGE }}@${{ needs.image.outputs.digest }}
+        run: |
+          FREEHAND_IMAGE="$REF" \
+            envsubst '$FREEHAND_IMAGE' < examples/freehand-agent.yaml.tmpl > freehand-agent.yaml
+          cat > notes.md <<EOF
+          kagent admits only digest-pinned Harness images. Use this reference:
+
+          \`\`\`
+          ${REF}
+          \`\`\`
+
+          \`freehand-agent.yaml\` has the image filled in. Set your Substrate snapshot bucket and apply it:
+
+          \`\`\`bash
+          SNAPSHOT_LOCATION=s3://ate-snapshots/kagent/ envsubst < freehand-agent.yaml | kubectl apply -f -
+          \`\`\`
+          EOF
+          gh release create "$GITHUB_REF_NAME" freehand-agent.yaml --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

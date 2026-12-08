@@ -117,11 +117,18 @@ Other behavior to know:
   own session, so after each turn the adapter kills all other processes running as
   its user. Commands the model leaves running in the background stop at the end of
   the turn.
+- A failed turn reaches the user as a generic failure. FreeHand withholds provider
+  errors because they can contain secrets. The adapter logs the reason, such as a
+  provider's HTTP 401 message, as `FreeHand turn failed` in the worker pod's log.
 - ACP does not report token usage, so kagent's GenAI usage metrics stay empty for
   this harness.
 - Skills and Agent Plugins are not passed to FreeHand yet.
 
-## Local smoke test
+## Local tests
+
+`hack/local-cluster/README.md` runs the agent on a kind cluster with kagent and Substrate.
+
+### Container smoke test
 
 `hack/localbundle` writes a bootstrap bundle so the image starts without a controller:
 

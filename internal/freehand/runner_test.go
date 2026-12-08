@@ -212,6 +212,70 @@ func TestCancelStopsARunningCommand(t *testing.T) {
 	}
 }
 
+// FreeHand's ACP adapter replaces provider errors with a fixed message, because they can carry
+// secrets. Operators still need the reason, so the runner logs it from FreeHand's journal.
+func TestFailedTurnLogsTheProviderError(t *testing.T) {
+	model := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"error":{"message":"Incorrect API key provided: kagent-c**********cted","type":"invalid_request_error","code":"invalid_api_key"}}`)
+	})
+	runner := newRunner(t, model)
+	var logs strings.Builder
+	runner.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	outcome, err := runner.Run(context.Background(), runtime.Turn{Prompt: "hi"}, newRecorder())
+	if err != nil || outcome.Failure == nil {
+		t.Fatalf("outcome %+v, err %v", outcome, err)
+	}
+	if strings.Contains(outcome.Failure.Message, "Incorrect API key") {
+		t.Fatalf("provider error reached the public failure message: %q", outcome.Failure.Message)
+	}
+	if !strings.Contains(logs.String(), "Incorrect API key provided") {
+		t.Fatalf("log lacks the provider error:\n%s", logs.String())
+	}
+}
+
+// slowSink stands in for kagent's sink, which persists each event through the control plane.
+type slowSink struct{ *recorder }
+
+func (s slowSink) ToolCall(e runtime.ToolCall) error {
+	time.Sleep(50 * time.Millisecond)
+	return s.recorder.ToolCall(e)
+}
+
+func (s slowSink) ToolResult(e runtime.ToolResult) error {
+	time.Sleep(50 * time.Millisecond)
+	return s.recorder.ToolResult(e)
+}
+
+// A turn that emits events faster than the sink persists them keeps the ACP queue non-empty;
+// cancellation must still win.
+func TestCancelWinsOverABackloggedEventStream(t *testing.T) {
+	runner := newRunner(t, &fakeResponses{reply: func(string) map[string]any { return bash("true") }})
+	sink := slowSink{newRecorder()}
+	sink.called = make(chan struct{}, 10000)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for range 20 {
+			<-sink.called
+		}
+		cancel()
+	}()
+	done := make(chan error, 1)
+	go func() {
+		_, err := runner.Run(ctx, runtime.Turn{Prompt: "loop forever"}, sink)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Run returned %v, want context.Canceled", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Run ignored cancellation while events were backlogged")
+	}
+}
+
 // FreeHand starts each command in its own session, so a background job outlives the ACP process
 // unless the runner reaps it. Reaping kills every process of this uid, so this runs only when
 // FREEHAND_REAP_TEST=1, inside the image.

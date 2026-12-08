@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -148,6 +151,7 @@ func (r *Runner) Run(ctx context.Context, turn runtime.Turn, sink runtime.EventS
 				return runtime.Outcome{}, stopErr
 			}
 			if msg.Error != nil {
+				r.logTurnFailure(sessionID)
 				return runtime.Outcome{Failure: &runtime.Failure{Message: msg.Error.Message}}, nil
 			}
 			var result struct {
@@ -160,9 +164,41 @@ func (r *Runner) Run(ctx context.Context, turn runtime.Turn, sink runtime.EventS
 			if !ok {
 				return runtime.Outcome{}, fmt.Errorf("unknown FreeHand stop reason %q", result.StopReason)
 			}
+			if outcome.Failure != nil {
+				r.logTurnFailure(sessionID)
+			}
 			return outcome, nil
 		}
 	}
+}
+
+// logTurnFailure logs why FreeHand ended the turn, from the session journal. ACP replaces provider
+// errors with a fixed message because they can carry secrets, so the reason goes only to the
+// operator's log, never into the task.
+func (r *Runner) logTurnFailure(sessionID string) {
+	raw, err := os.ReadFile(filepath.Join(r.Home, "sessions", sessionID, "log", "journal.jsonl"))
+	if err != nil {
+		r.Logger.Warn("FreeHand turn failed; its journal is unreadable", "session", sessionID, "error", err)
+		return
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		var entry struct {
+			Kind    string `json:"kind"`
+			Status  string `json:"status"`
+			Summary string `json:"summary"`
+		}
+		if json.Unmarshal([]byte(lines[i]), &entry) != nil || entry.Kind != "turn_end" {
+			continue
+		}
+		const limit = 4 << 10
+		if len(entry.Summary) > limit {
+			entry.Summary = entry.Summary[:limit]
+		}
+		r.Logger.Warn("FreeHand turn failed", "session", sessionID, "status", entry.Status, "reason", entry.Summary)
+		return
+	}
+	r.Logger.Warn("FreeHand turn failed without a recorded reason", "session", sessionID)
 }
 
 func (r *Runner) sessionParams(sessionID string) map[string]any {

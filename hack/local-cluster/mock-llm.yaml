@@ -20,15 +20,17 @@ data:
                 "arguments": json.dumps({"command": command, "description": "run " + command})}
 
     def reply(raw, body):
-        # Decide on the newest input item only; earlier turns stay in the history.
-        items = body.get("input") or [{}]
-        last = items[-1] if isinstance(items[-1], dict) else {}
-        if last.get("type") == "function_call_output":
-            return say("sandbox said: " + str(last.get("output", ""))[:400])
-        newest = json.dumps(last)
-        if "second turn" in newest:
+        # Decide on the items since the newest user message; earlier turns stay in the history.
+        items = [i for i in body.get("input") or [] if isinstance(i, dict)]
+        users = [n for n, i in enumerate(items) if i.get("role") == "user"]
+        turn = items[users[-1]:] if users else items
+        outputs = [i for i in turn if i.get("type") == "function_call_output"]
+        if outputs:
+            return say("sandbox said: " + str(outputs[-1].get("output", ""))[:400])
+        prompt = json.dumps(turn[:1])
+        if "second turn" in prompt:
             return say("history-check: " + ("turn 1 output is in my history" if "sandbox-proof" in raw else "NO HISTORY"))
-        if "sleep test" in newest:
+        if "sleep test" in prompt:
             return bash("sleep 600")
         return bash("echo sandbox-proof; uname -srm; id -u; pwd")
 

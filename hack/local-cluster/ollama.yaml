@@ -1,0 +1,51 @@
+# A real (small) model served in-cluster through Ollama's OpenAI-compatible Chat Completions API.
+# After it starts: kubectl exec -n kagent deploy/ollama -- ollama pull qwen3:1.7b
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  namespace: kagent
+spec:
+  selector:
+    matchLabels: {app: ollama}
+  template:
+    metadata:
+      labels: {app: ollama}
+    spec:
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.9.6
+          ports: [{containerPort: 11434}]
+          resources:
+            requests: {memory: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  namespace: kagent
+spec:
+  selector: {app: ollama}
+  ports: [{port: 11434, targetPort: 11434}]
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ollama-key
+  namespace: kagent
+stringData:
+  api-key: ollama-ignores-this
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: ollama-qwen
+  namespace: kagent
+spec:
+  provider: OpenAI
+  model: qwen3:1.7b
+  apiKeySecret: ollama-key
+  apiKeySecretKey: api-key
+  openAI:
+    baseUrl: http://ollama.kagent.svc.cluster.local:11434/v1
+    apiFormat: chatCompletions

@@ -41,6 +41,19 @@ $K agent invoke --session "$SID" --task "second turn: do you remember?"
 Cancel through the A2A gateway with `CancelTask` on
 `http://localhost:18083/agents/kagent/freehand`, sending `x-user-id: admin@kagent.dev`.
 
+## A real model
+
+`ollama.yaml` serves a small open model through Ollama's OpenAI-compatible API, which
+exercises the `openai-chat` provider path that any self-hosted endpoint uses:
+
+```bash
+kubectl apply -f hack/local-cluster/ollama.yaml
+kubectl exec -n kagent deploy/ollama -- ollama pull qwen3:1.7b
+```
+
+Point the Agent's `modelConfig` at `ollama-qwen`. `qwen3:1.7b` makes real bash tool calls;
+`qwen2.5:1.5b` answers questions but writes tool calls out as text instead of making them.
+
 ## Unreleased images
 
 To test a local build, run a `kind-registry` container on the kind network, point the node's

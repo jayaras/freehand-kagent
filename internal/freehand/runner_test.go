@@ -212,6 +212,47 @@ func TestCancelStopsARunningCommand(t *testing.T) {
 	}
 }
 
+// slowSink stands in for kagent's sink, which persists each event through the control plane.
+type slowSink struct{ *recorder }
+
+func (s slowSink) ToolCall(e runtime.ToolCall) error {
+	time.Sleep(50 * time.Millisecond)
+	return s.recorder.ToolCall(e)
+}
+
+func (s slowSink) ToolResult(e runtime.ToolResult) error {
+	time.Sleep(50 * time.Millisecond)
+	return s.recorder.ToolResult(e)
+}
+
+// A turn that emits events faster than the sink persists them keeps the ACP queue non-empty;
+// cancellation must still win.
+func TestCancelWinsOverABackloggedEventStream(t *testing.T) {
+	runner := newRunner(t, &fakeResponses{reply: func(string) map[string]any { return bash("true") }})
+	sink := slowSink{newRecorder()}
+	sink.called = make(chan struct{}, 10000)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for range 20 {
+			<-sink.called
+		}
+		cancel()
+	}()
+	done := make(chan error, 1)
+	go func() {
+		_, err := runner.Run(ctx, runtime.Turn{Prompt: "loop forever"}, sink)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Run returned %v, want context.Canceled", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Run ignored cancellation while events were backlogged")
+	}
+}
+
 // FreeHand starts each command in its own session, so a background job outlives the ACP process
 // unless the runner reaps it. Reaping kills every process of this uid, so this runs only when
 // FREEHAND_REAP_TEST=1, inside the image.

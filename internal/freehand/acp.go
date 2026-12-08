@@ -85,9 +85,13 @@ func (c *conn) wake() {
 	}
 }
 
-// next returns the next queued frame. Frames already queued are delivered before a stream error.
+// next returns the next queued frame. Frames already queued are delivered before a stream error,
+// but not before cancellation: a turn can queue events faster than the sink persists them.
 func (c *conn) next(ctx context.Context) (message, error) {
 	for {
+		if err := ctx.Err(); err != nil {
+			return message{}, err
+		}
 		c.mu.Lock()
 		if len(c.queue) > 0 {
 			msg := c.queue[0]

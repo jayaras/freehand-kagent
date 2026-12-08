@@ -1,0 +1,54 @@
+# Local cluster test
+
+Runs the FreeHand harness on kind with the released kagent 1.0.1, Substrate and gVisor,
+against a scripted model, so no API key is needed.
+
+## Cluster and kagent
+
+```bash
+export KUBECONFIG=$PWD/.smoke/kubeconfig
+kind create cluster --name kagent --image kindest/node:v1.35.0 \
+  --config <kagent checkout>/scripts/kind/kind-config.yaml   # enables the feature gates Substrate needs
+
+# The Homebrew kagent CLI does not embed Substrate's chart version, so name it.
+printf 'install:\n  kagent: {version: "1.0.1"}\n  substrate: {version: "1.0.0"}\n' > .smoke/kagent-cli.yaml
+OPENAI_API_KEY=unused kagent --config .smoke/kagent-cli.yaml install --provider OpenAI
+```
+
+## Mock model and agent
+
+`mock-llm.yaml` adds a scripted OpenAI Responses API and a `mock-llm` ModelConfig. Per turn:
+
+| Prompt contains | The model |
+| --- | --- |
+| anything else | runs `echo sandbox-proof; uname -srm; id -u; pwd`, then reports the output |
+| `second turn` | reports whether turn 1's output is in the history it was sent |
+| `sleep test` | runs `sleep 600`, for cancellation |
+
+Its log records whether each request carried the Secret's key or kagent's placeholder.
+
+```bash
+kubectl apply -f hack/local-cluster/mock-llm.yaml
+FREEHAND_IMAGE=<image@sha256:...> SNAPSHOT_LOCATION=s3://ate-snapshots/kagent/ \
+  envsubst < examples/freehand-agent.yaml.tmpl | sed 's/default-model-config/mock-llm/' | kubectl apply -f -
+kubectl port-forward -n kagent svc/kagent-controller 18083:8083 &
+K="kagent --api-url http://localhost:18083 --gateway-url http://localhost:18083 -n kagent"
+SID=$($K agent session create --agent freehand -o json | jq -r .session.id)
+$K agent invoke --session "$SID" --task "check the sandbox"
+$K agent invoke --session "$SID" --task "second turn: do you remember?"
+```
+
+Cancel through the A2A gateway with `CancelTask` on
+`http://localhost:18083/agents/kagent/freehand`, sending `x-user-id: admin@kagent.dev`.
+
+## Unreleased images
+
+To test a local build, run a `kind-registry` container on the kind network, point the node's
+containerd at it (`/etc/containerd/certs.d/localhost:5001/hosts.toml`), and give atelet
+`--localhost-registry-replacement=kind-registry:5000` through the `substrate-atelet` release's
+`atelet.extraArgs`. Then push to `localhost:5001` and use the pushed digest.
+
+## Logs
+
+Actors run inside the worker pod (`kagent-default-*` in `kagent`). A failed turn logs
+`FreeHand turn failed` with the provider's reason there.

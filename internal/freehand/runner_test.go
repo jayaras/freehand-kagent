@@ -212,6 +212,29 @@ func TestCancelStopsARunningCommand(t *testing.T) {
 	}
 }
 
+// FreeHand's ACP adapter replaces provider errors with a fixed message, because they can carry
+// secrets. Operators still need the reason, so the runner logs it from FreeHand's journal.
+func TestFailedTurnLogsTheProviderError(t *testing.T) {
+	model := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"error":{"message":"Incorrect API key provided: kagent-c**********cted","type":"invalid_request_error","code":"invalid_api_key"}}`)
+	})
+	runner := newRunner(t, model)
+	var logs strings.Builder
+	runner.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	outcome, err := runner.Run(context.Background(), runtime.Turn{Prompt: "hi"}, newRecorder())
+	if err != nil || outcome.Failure == nil {
+		t.Fatalf("outcome %+v, err %v", outcome, err)
+	}
+	if strings.Contains(outcome.Failure.Message, "Incorrect API key") {
+		t.Fatalf("provider error reached the public failure message: %q", outcome.Failure.Message)
+	}
+	if !strings.Contains(logs.String(), "Incorrect API key provided") {
+		t.Fatalf("log lacks the provider error:\n%s", logs.String())
+	}
+}
+
 // slowSink stands in for kagent's sink, which persists each event through the control plane.
 type slowSink struct{ *recorder }
 

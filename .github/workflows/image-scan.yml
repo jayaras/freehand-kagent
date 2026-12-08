@@ -1,15 +1,14 @@
-# Scans the latest release's image with Trivy. It fails only on HIGH and CRITICAL findings that
-# have a fix, because each one has a next step: a base image or FreeHand bump and a release.
+# Scans the latest release's image with Trivy, which finds advisories published after the
+# release. It fails only on HIGH and CRITICAL findings that have a fix, because each one has a
+# next step: a base image or FreeHand bump and a release. ci.yml runs the same scan on the image
+# each pull request builds. The secret scanner is off because it flags example values in the
+# Anthropic SDK's docstrings.
 name: image-scan
 
 on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
-  # schedule and workflow_dispatch run only from the default branch, so a pull request that
-  # changes this file runs it.
-  pull_request:
-    paths: [.github/workflows/image-scan.yml]
 
 permissions:
   contents: read
@@ -29,6 +28,7 @@ jobs:
         with:
           version: v0.76.1
           image-ref: ${{ steps.release.outputs.image }}
+          scanners: vuln
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"

@@ -74,7 +74,8 @@ SNAPSHOT_LOCATION=s3://ate-snapshots/kagent/ \
 
 CI (`.github/workflows/ci.yml`) lints the code, runs the tests with the race
 detector, checks for known vulnerabilities, builds the image, and reruns the tests
-inside it. `hack/govulncheck-allow.txt` lists the advisories it accepts, and why. Pushes to `main` publish the `edge` and `sha-*` tags. A `v*` tag
+inside it. `hack/govulncheck-allow.txt` lists the advisories it accepts, and why. Trivy scans each
+built image and, daily, the latest release for fixable HIGH and CRITICAL vulnerabilities. Pushes to `main` publish the `edge` and `sha-*` tags. A `v*` tag
 publishes `X.Y.Z` and `X.Y` tags and creates a GitHub release:
 
 ```bash

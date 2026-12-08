@@ -97,6 +97,17 @@ jobs:
           docker run --rm -e FREEHAND_REAP_TEST=1 -v "$RUNNER_TEMP/smoke:/smoke" -w /tmp \
             --entrypoint /smoke/freehand.test kagent-freehand:test -test.v -test.count=1
           docker run --rm --entrypoint bash kagent-freehand:test -lc 'command -v freehand'
+      # The same scan image-scan.yml runs daily on the release, here on the image this change
+      # builds. The secret scanner is off because it flags example values in the Anthropic SDK's
+      # docstrings, and the build adds no secrets of its own.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.1
+          image-ref: kagent-freehand:test
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:

@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
-# bookworm's glibc and a uv-managed CPython match kagent's own Python runtime image:
+# bookworm's glibc and a uv-managed CPython match kagent's own Python runtime image.
 # Substrate's gVisor checkpoint/restore crashes processes linked against newer glibc.
 FROM debian:bookworm-slim AS freehand
 ARG FREEHAND_COMMIT=ca0f28cb7691ce4b66a9777f1a4c14bb0c9e1d72

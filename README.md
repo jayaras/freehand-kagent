@@ -15,11 +15,11 @@ The image holds two programs:
   the `v1.0.1` commit). It serves A2A over gRPC on port 80 and `/readyz` on port
   8081, and stores tasks through the control plane's TaskStore.
 - FreeHand, pinned to one commit and installed with a uv-managed CPython on
-  Debian bookworm, which is the glibc that Substrate's gVisor checkpoint/restore
-  supports. The build applies one patch, `patches/acp_backpressure.py`. Upstream's
-  ACP server disconnects when `session/load` replays more than about 60 tool calls,
-  so long conversations could not be continued. The patch makes the output queue
-  wait up to 5 seconds instead. The build fails if the upstream line changes.
+  Debian bookworm. Substrate's gVisor checkpoint/restore supports bookworm's glibc.
+  The build applies one patch, `patches/acp_backpressure.py`. Upstream's ACP server
+  disconnects when `session/load` replays more than about 60 tool calls, so FreeHand
+  could not continue a long conversation. The patch makes the output queue wait up
+  to 5 seconds instead. The build fails if the upstream line changes.
 
 At startup the adapter reads the controller's bootstrap bundle. It translates the
 compiled `ADKConfig` into `$FREEHAND_HOME/config.json` and `$FREEHAND_HOME/AGENTS.md`
@@ -32,8 +32,8 @@ under `/data/freehand`. Each turn starts `freehand acp` and talks to it over
 | Later turns, and turns after a snapshot restore | `session/load` with the saved session ID |
 | Prompt text | `session/prompt` |
 | Assistant text, tool calls, tool results | `agent_message_chunk`, `tool_call`, final `tool_call_update` |
-| Task cancel | `session/cancel`; open tool calls are reported as unfinished |
-| End of every turn | the `freehand acp` process exits, and every other process of the adapter's user is killed |
+| Task cancel | `session/cancel`; the adapter reports open tool calls as unfinished |
+| End of every turn | the `freehand acp` process exits, and the adapter kills every other process of its user |
 | MCP tool bindings | Streamable HTTP `mcpServers` on each session |
 
 The conversation and the workspace (`/data/workspace`) live on the Actor's durable
@@ -122,7 +122,7 @@ Other behavior to know:
   provider's HTTP 401 message, as `FreeHand turn failed` in the worker pod's log.
 - ACP does not report token usage, so kagent's GenAI usage metrics stay empty for
   this harness.
-- Skills and Agent Plugins are not passed to FreeHand yet.
+- The adapter does not pass Skills or Agent Plugins to FreeHand yet.
 
 ## Local tests
 

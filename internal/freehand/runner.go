@@ -80,15 +80,12 @@ func (r *Runner) Run(ctx context.Context, turn runtime.Turn, sink runtime.EventS
 		if err := c.call(ctx, "session/new", r.sessionParams(""), &created); err != nil {
 			return runtime.Outcome{}, proc.explain("create FreeHand session", err)
 		}
-		if err := ValidateSessionID(created.SessionID); err != nil {
-			return runtime.Outcome{}, err
-		}
 		sessionID = created.SessionID
 		if err := sink.SessionStarted(runtime.SessionStarted{ContinuationID: sessionID}); err != nil {
 			return runtime.Outcome{}, err
 		}
 	} else if err := c.call(ctx, "session/load", r.sessionParams(sessionID), nil); err != nil {
-		// session/load replays history as session/update frames before its response; call discards them.
+		// session/load replays history as session/update frames before its response, and conn.call discards them.
 		var rpc *rpcError
 		if errors.As(err, &rpc) {
 			return runtime.Outcome{}, fmt.Errorf("%w: %v", runtime.ErrSessionAbandoned, err)
@@ -202,7 +199,7 @@ func (r *Runner) logTurnFailure(sessionID string) {
 }
 
 func (r *Runner) sessionParams(sessionID string) map[string]any {
-	// ACP requires a list here; a nil slice would encode as null.
+	// ACP requires a list here. A nil slice would encode as null.
 	params := map[string]any{"cwd": r.Workspace, "mcpServers": append([]MCPServer{}, r.MCPServers...)}
 	if sessionID != "" {
 		params["sessionId"] = sessionID
@@ -254,7 +251,7 @@ func (t *turnState) apply(params json.RawMessage) error {
 		t.tools[u.ToolCallID] = name
 		return t.sink.ToolCall(runtime.ToolCall{ID: u.ToolCallID, Name: name, Arguments: u.RawInput})
 	case "tool_call_update":
-		// In-progress updates repeat the cumulative output; only the final status carries a result.
+		// In-progress updates repeat the cumulative output. Only the final status carries a result.
 		if u.Status != "completed" && u.Status != "failed" {
 			return nil
 		}
@@ -292,7 +289,7 @@ func toolOutput(raw json.RawMessage) string {
 }
 
 // process is one `freehand acp` child in its own process group. FreeHand runs each bash command in a
-// new session, outside that group; Runner.ReapUserProcesses covers those.
+// new session, outside that group. Runner.ReapUserProcesses covers those.
 type process struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser

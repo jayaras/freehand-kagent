@@ -24,7 +24,7 @@ type Settings struct {
 	Model     string `json:"model"`
 	APIBase   string `json:"api_base,omitempty"`
 	APIKeyEnv string `json:"api_key_env"`
-	// Auth is always api_key: kagent's egress gateway replaces the placeholder key in flight.
+	// Auth is always api_key, because kagent's egress gateway replaces the placeholder key in flight.
 	Auth string `json:"auth"`
 	// MidTurnSteering stays false so Responses calls use HTTPS, which the egress gateway rewrites,
 	// instead of a WebSocket upgrade.
@@ -62,9 +62,6 @@ type Plan struct {
 // rather than dropping it, so a misconfigured Agent fails at startup instead of misbehaving later.
 func NewPlan(cfg *configv1.ADKConfig) (Plan, error) {
 	agent := cfg.GetAgent()
-	if agent == nil {
-		return Plan{}, fmt.Errorf("compiled configuration has no agent")
-	}
 	settings, err := modelSettings(agent.GetModel())
 	if err != nil {
 		return Plan{}, err
@@ -118,7 +115,7 @@ func modelSettings(model *configv1.ADKModelConfig) (Settings, error) {
 		case "chatCompletions":
 			settings.Provider = providerChat
 		default:
-			// FreeHand's Responses client targets OpenAI itself; other OpenAI-compatible endpoints speak Chat Completions.
+			// FreeHand's Responses client targets OpenAI itself. Other OpenAI-compatible endpoints speak Chat Completions.
 			settings.Provider = providerResponses
 			if settings.APIBase != "" {
 				settings.Provider = providerChat

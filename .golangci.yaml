@@ -1,0 +1,92 @@
+version: "2"
+run:
+  go: "1.27"
+  timeout: 10m
+  allow-parallel-runners: true
+linters:
+  default: none
+  enable:
+    - asasalint
+    - asciicheck
+    - bidichk
+    - copyloopvar
+    - depguard
+    - dogsled
+    - forbidigo
+    - goprintffuncname
+    - govet
+    - ineffassign
+    - iotamixing
+    - loggercheck
+    - makezero
+    - misspell
+    - modernize
+    - nakedret
+    - nolintlint
+    - staticcheck
+    - sloglint
+    - unused
+    - whitespace
+  settings:
+    depguard:
+      rules:
+        forbid-pkg-errors:
+          deny:
+            - pkg: sort
+              desc: Should be replaced with slices package
+        structured-logging:
+          deny:
+            - pkg: github.com/go-logr/logr
+              desc: Use log/slog
+            - pkg: github.com/go-logr/zapr
+              desc: Use log/slog
+            - pkg: go.uber.org/zap
+              desc: Use log/slog
+    govet:
+      disable:
+        - fieldalignment
+        - shadow
+      enable-all: true
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^log\.(Fatal|Fatalf|Fatalln|Print|Printf|Println|Panic|Panicf|Panicln)$
+          msg: Use log/slog
+    loggercheck:
+      require-string-key: true
+      no-printf-like: true
+    modernize:
+      disable:
+        - omitzero
+        - embedlit
+        - errorsastype
+        - stringscut
+    sloglint:
+      no-mixed-args: true
+      no-global: all
+      context: scope
+      static-msg: true
+      msg-style: lowercased
+      key-naming-case: snake
+  exclusions:
+    generated: strict
+    paths:
+      - zz_generated.*\.go$
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+formatters:
+  enable:
+    - gci
+    - gofmt
+  settings:
+    gci:
+      custom-order: true
+      sections:
+        - standard
+        - default
+        - prefix(github.com/jayaras/freehand-kagent)
+  exclusions:
+    generated: strict
+    paths:
+      - zz_generated.*\.go$

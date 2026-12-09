@@ -31,7 +31,10 @@ RUN uv venv --python "${PYTHON_VERSION}" /opt/freehand \
         "freehand-ai @ git+https://github.com/microsoft/FreeHand@${FREEHAND_COMMIT}" \
     && /opt/freehand/bin/python -I /patches/acp_backpressure.py \
         "$(/opt/freehand/bin/python -I -c 'import freehand.acp as m; print(m.__file__)')" \
-    && /opt/freehand/bin/freehand --version
+    && /opt/freehand/bin/freehand --version \
+    # uv installed the venv, so the interpreter's own pip is unused, and its vendored copies of
+    # certifi, msgpack, setuptools and urllib3 only add vulnerabilities to the image.
+    && rm -rf /python/*/lib/python*/site-packages/pip* /python/*/lib/python*/ensurepip
 
 FROM debian:bookworm-slim
 ARG VERSION=dev

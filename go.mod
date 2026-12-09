@@ -2,6 +2,8 @@ module github.com/jayaras/freehand-kagent
 
 go 1.27.3
 
+toolchain go1.27.4
+
 replace go.ate.dev/substrate => github.com/kagent-dev/substrate v1.0.0
 
 require (

@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
+	"strings"
 
 	configv1 "github.com/kagent-dev/kagent/go/api/gen/kagent/config/v1"
 )
@@ -135,7 +136,7 @@ func sortedHeaders(headers map[string]string) []NameValue {
 	for name, value := range headers {
 		out = append(out, NameValue{Name: name, Value: value})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortFunc(out, func(a, b NameValue) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 

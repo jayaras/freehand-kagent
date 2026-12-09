@@ -58,6 +58,7 @@ The manifest creates a `freehand` Harness (`spec.byo`, with the required
 
 ```bash
 make test                                   # unit tests; runner tests need FreeHand on PATH or FREEHAND_BIN
+make lint                                   # CI's lint, deadcode and vulnerability checks
 make push REGISTRY=ghcr.io/<you> TAG=dev    # multi-arch push; prints the digest reference
 ```
 
@@ -71,8 +72,10 @@ SNAPSHOT_LOCATION=s3://ate-snapshots/kagent/ \
 
 ## Release
 
-CI (`.github/workflows/ci.yml`) runs the tests, builds the image, and reruns the
-tests inside it. Pushes to `main` publish the `edge` and `sha-*` tags. A `v*` tag
+CI (`.github/workflows/ci.yml`) lints the code, runs the tests with the race
+detector, checks for known vulnerabilities, builds the image, and reruns the tests
+inside it. `hack/govulncheck-allow.txt` lists the advisories it accepts, and why. Trivy scans each
+built image and, daily, the latest release for fixable HIGH and CRITICAL vulnerabilities. Pushes to `main` publish the `edge` and `sha-*` tags. A `v*` tag
 publishes `X.Y.Z` and `X.Y` tags and creates a GitHub release:
 
 ```bash
@@ -119,7 +122,7 @@ Other behavior to know:
   the turn.
 - A failed turn reaches the user as a generic failure. FreeHand withholds provider
   errors because they can contain secrets. The adapter logs the reason, such as a
-  provider's HTTP 401 message, as `FreeHand turn failed` in the worker pod's log.
+  provider's HTTP 401 message, as `freehand turn failed` in the worker pod's log.
 - ACP does not report token usage, so kagent's GenAI usage metrics stay empty for
   this harness.
 - The adapter does not pass Skills or Agent Plugins to FreeHand yet.

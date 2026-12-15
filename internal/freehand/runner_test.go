@@ -310,8 +310,8 @@ func TestBackgroundJobsDoNotOutliveTheTurn(t *testing.T) {
 	}
 }
 
-// Reloading a session replays its whole history over ACP. Unpatched FreeHand drops the connection
-// once the replay outruns its 128-frame output queue, so a long conversation could not continue.
+// Reloading a session replays its whole history over ACP. FreeHand before v0.1.4 dropped the
+// connection once the replay outran its 128-frame output queue, so a long conversation could not continue.
 func TestLongConversationStillContinues(t *testing.T) {
 	model := &fakeResponses{}
 	model.reply = func(body string) map[string]any {

@@ -21,13 +21,11 @@ jobs:
         with:
           go-version-file: go.mod
       - uses: astral-sh/setup-uv@v6
-      - name: Install the pinned, patched FreeHand
+      - name: Install the pinned FreeHand
         run: |
           commit=$(sed -n 's/^ARG FREEHAND_COMMIT=//p' Dockerfile)
           uv venv --python 3.13 "$RUNNER_TEMP/freehand"
           VIRTUAL_ENV="$RUNNER_TEMP/freehand" uv pip install "freehand-ai @ git+https://github.com/microsoft/FreeHand@${commit}"
-          "$RUNNER_TEMP/freehand/bin/python" -I patches/acp_backpressure.py \
-            "$("$RUNNER_TEMP/freehand/bin/python" -I -c 'import freehand.acp as m; print(m.__file__)')"
           echo "FREEHAND_BIN=$RUNNER_TEMP/freehand/bin/freehand" >> "$GITHUB_ENV"
       - name: Check go.mod and go.sum are tidy
         run: go mod tidy && git diff --exit-code go.mod go.sum

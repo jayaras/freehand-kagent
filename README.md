@@ -1,7 +1,7 @@
 # kagent-freehand
 
 Run Microsoft's [FreeHand](https://github.com/microsoft/FreeHand) agent harness as a
-kagent 1.0.1 agent through a BYO (bring your own) `Harness`.
+kagent 1.0.2 agent through a BYO (bring your own) `Harness`.
 
 FreeHand gives a frontier model one `bash` tool and lets it manage its own context.
 This image wraps it in kagent's private runtime contract, so a kagent `Agent` can use
@@ -12,14 +12,10 @@ FreeHand the way it uses the built-in kagent, Codex and Claude harnesses.
 The image holds two programs:
 
 - `kagent-freehand`, a Go adapter built on kagent's own harness packages (pinned to
-  the `v1.0.1` commit). It serves A2A over gRPC on port 80 and `/readyz` on port
+  the `v1.0.2` commit). It serves A2A over gRPC on port 80 and `/readyz` on port
   8081, and stores tasks through the control plane's TaskStore.
-- FreeHand, pinned to one commit and installed with a uv-managed CPython on
+- FreeHand, pinned to a release commit and installed with a uv-managed CPython on
   Debian bookworm. Substrate's gVisor checkpoint/restore supports bookworm's glibc.
-  The build applies one patch, `patches/acp_backpressure.py`. Upstream's ACP server
-  disconnects when `session/load` replays more than about 60 tool calls, so FreeHand
-  could not continue a long conversation. The patch makes the output queue wait up
-  to 5 seconds instead. The build fails if the upstream line changes.
 
 At startup the adapter reads the controller's bootstrap bundle. It translates the
 compiled `ADKConfig` into `$FREEHAND_HOME/config.json` and `$FREEHAND_HOME/AGENTS.md`
@@ -81,6 +77,26 @@ publishes `X.Y.Z` and `X.Y` tags and creates a GitHub release:
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
+
+### Upstream releases
+
+The image pins FreeHand to a release commit and the adapter pins kagent's Go module to a
+release commit. `hack/bump-upstream.sh` moves one pin, skips prereleases, and prints the tag
+it moved to:
+
+- `hack/bump-upstream.sh freehand` moves FreeHand to its newest `vX.Y.Z` release.
+- `hack/bump-upstream.sh kagent` moves kagent to the newest patch release in the pinned
+  minor, and updates the kagent version in this README and the local cluster guide. A new
+  kagent minor needs a matching cluster, so move to it by hand.
+
+`.github/workflows/upstream-bump.yml` runs the script daily and opens one pull request per
+release, on a `bump/<upstream>-<tag>` branch. It leaves a release alone once it has a pull
+request, so commits you push onto a bump branch stay, and a closed bump stays closed.
+
+The workflow runs as a GitHub App, because pull requests opened with the default
+`GITHUB_TOKEN` do not start CI. Install an App on this repository with contents and
+pull-requests write access, then set the `BUMP_APP_ID` variable and the
+`BUMP_APP_PRIVATE_KEY` secret.
 
 ## Model configuration
 

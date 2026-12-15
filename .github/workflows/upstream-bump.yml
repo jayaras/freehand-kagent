@@ -1,0 +1,67 @@
+# Opens one pull request per upstream release: FreeHand's newest vX.Y.Z, and the newest kagent
+# patch release in the minor the adapter already uses. hack/bump-upstream.sh moves the pin, and
+# ci.yml then decides whether the release works here.
+#
+# The job runs as a GitHub App, because pull requests opened with the default GITHUB_TOKEN do
+# not start ci.yml. Set the BUMP_APP_ID variable and the BUMP_APP_PRIVATE_KEY secret for an App
+# installed on this repository with contents and pull-requests write access.
+name: upstream-bump
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        upstream: [freehand, kagent]
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BUMP_APP_ID }}
+          private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - id: bump
+        env:
+          UPSTREAM: ${{ matrix.upstream }}
+        run: |
+          tag=$(hack/bump-upstream.sh "$UPSTREAM")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # One branch per release. A release that already has a pull request, open, merged or
+      # closed, is left alone, so commits pushed onto a bump branch survive and a closed bump
+      # stays closed.
+      - if: steps.bump.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          UPSTREAM: ${{ matrix.upstream }}
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          branch="bump/$UPSTREAM-$TAG"
+          if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[].number')" ]; then
+            echo "$branch already has a pull request"
+            exit 0
+          fi
+          case "$UPSTREAM" in
+            freehand) notes=https://github.com/microsoft/FreeHand/releases/tag/$TAG ;;
+            kagent) notes=https://github.com/kagent-dev/kagent/releases/tag/$TAG ;;
+          esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -qam "Bump $UPSTREAM to $TAG"
+          git push -f origin "$branch"
+          gh pr create --head "$branch" --title "Bump $UPSTREAM to $TAG" \
+            --body "hack/bump-upstream.sh moved the $UPSTREAM pin to [$TAG]($notes). CI checks the release against the adapter."

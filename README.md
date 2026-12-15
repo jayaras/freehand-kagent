@@ -82,6 +82,26 @@ publishes `X.Y.Z` and `X.Y` tags and creates a GitHub release:
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
+### Upstream releases
+
+The image pins FreeHand to a release commit and the adapter pins kagent's Go module to a
+release commit. `hack/bump-upstream.sh` moves one pin, skips prereleases, and prints the tag
+it moved to:
+
+- `hack/bump-upstream.sh freehand` moves FreeHand to its newest `vX.Y.Z` release.
+- `hack/bump-upstream.sh kagent` moves kagent to the newest patch release in the pinned
+  minor, and updates the kagent version in this README and the local cluster guide. A new
+  kagent minor needs a matching cluster, so move to it by hand.
+
+`.github/workflows/upstream-bump.yml` runs the script daily and opens one pull request per
+release, on a `bump/<upstream>-<tag>` branch. It leaves a release alone once it has a pull
+request, so commits you push onto a bump branch stay, and a closed bump stays closed.
+
+The workflow runs as a GitHub App, because pull requests opened with the default
+`GITHUB_TOKEN` do not start CI. Install an App on this repository with contents and
+pull-requests write access, then set the `BUMP_APP_ID` variable and the
+`BUMP_APP_PRIVATE_KEY` secret.
+
 ## Model configuration
 
 The AgentTemplate must name a `ModelConfig`. The adapter supports:

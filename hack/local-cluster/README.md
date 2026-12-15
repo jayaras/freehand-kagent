@@ -1,6 +1,6 @@
 # Local cluster test
 
-This guide runs the FreeHand harness on kind with the released kagent 1.0.1, Substrate
+This guide runs the FreeHand harness on kind with the released kagent 1.0.2, Substrate
 and gVisor. It uses a scripted model, so you need no API key.
 
 ## Cluster and kagent
@@ -11,7 +11,7 @@ kind create cluster --name kagent --image kindest/node:v1.35.0 \
   --config <kagent checkout>/scripts/kind/kind-config.yaml   # enables the feature gates Substrate needs
 
 # The Homebrew kagent CLI does not embed Substrate's chart version, so name it.
-printf 'install:\n  kagent: {version: "1.0.1"}\n  substrate: {version: "1.0.0"}\n' > .smoke/kagent-cli.yaml
+printf 'install:\n  kagent: {version: "1.0.2"}\n  substrate: {version: "1.0.0"}\n' > .smoke/kagent-cli.yaml
 OPENAI_API_KEY=unused kagent --config .smoke/kagent-cli.yaml install --provider OpenAI
 ```
 

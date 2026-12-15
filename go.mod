@@ -8,7 +8,7 @@ replace go.ate.dev/substrate => github.com/kagent-dev/substrate v1.0.0
 
 require (
 	github.com/a2aproject/a2a-go/v2 v2.7.0
-	github.com/kagent-dev/kagent/go v0.0.0-20261111150159-558e3d761d8e
+	github.com/kagent-dev/kagent/go v0.0.0-20261211213334-f718be28e078
 	google.golang.org/protobuf v1.36.12
 )
 

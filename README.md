@@ -14,12 +14,8 @@ The image holds two programs:
 - `kagent-freehand`, a Go adapter built on kagent's own harness packages (pinned to
   the `v1.0.2` commit). It serves A2A over gRPC on port 80 and `/readyz` on port
   8081, and stores tasks through the control plane's TaskStore.
-- FreeHand, pinned to one commit and installed with a uv-managed CPython on
+- FreeHand, pinned to a release commit and installed with a uv-managed CPython on
   Debian bookworm. Substrate's gVisor checkpoint/restore supports bookworm's glibc.
-  The build applies one patch, `patches/acp_backpressure.py`. Upstream's ACP server
-  disconnects when `session/load` replays more than about 60 tool calls, so FreeHand
-  could not continue a long conversation. The patch makes the output queue wait up
-  to 5 seconds instead. The build fails if the upstream line changes.
 
 At startup the adapter reads the controller's bootstrap bundle. It translates the
 compiled `ADKConfig` into `$FREEHAND_HOME/config.json` and `$FREEHAND_HOME/AGENTS.md`

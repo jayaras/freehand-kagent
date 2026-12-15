@@ -19,18 +19,15 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 # bookworm's glibc and a uv-managed CPython match kagent's own Python runtime image.
 # Substrate's gVisor checkpoint/restore crashes processes linked against newer glibc.
 FROM debian:bookworm-slim AS freehand
-ARG FREEHAND_COMMIT=ca0f28cb7691ce4b66a9777f1a4c14bb0c9e1d72
+ARG FREEHAND_COMMIT=50ffa8842478ff61982d1b2b543fe8486412566c
 ARG PYTHON_VERSION=3.13
 ENV UV_PYTHON_INSTALL_DIR=/python UV_PYTHON_PREFERENCE=only-managed UV_NO_PROGRESS=1
 COPY --from=uv /uv /usr/local/bin/uv
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
-COPY patches/ /patches/
 RUN uv venv --python "${PYTHON_VERSION}" /opt/freehand \
     && VIRTUAL_ENV=/opt/freehand uv pip install --no-cache \
         "freehand-ai @ git+https://github.com/microsoft/FreeHand@${FREEHAND_COMMIT}" \
-    && /opt/freehand/bin/python -I /patches/acp_backpressure.py \
-        "$(/opt/freehand/bin/python -I -c 'import freehand.acp as m; print(m.__file__)')" \
     && /opt/freehand/bin/freehand --version \
     # uv installed the venv, so the interpreter's own pip is unused, and its vendored copies of
     # certifi, msgpack, setuptools and urllib3 only add vulnerabilities to the image.

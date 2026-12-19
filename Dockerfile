@@ -1,5 +1,5 @@
 # kagent BYO Harness image for Microsoft FreeHand (https://github.com/microsoft/FreeHand).
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG UV_VERSION=0.12.3
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS adapter

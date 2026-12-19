@@ -1,7 +1,7 @@
 # kagent-freehand
 
 Run Microsoft's [FreeHand](https://github.com/microsoft/FreeHand) agent harness as a
-kagent 1.0.1 agent through a BYO (bring your own) `Harness`.
+kagent 1.1.0 agent through a BYO (bring your own) `Harness`.
 
 FreeHand gives a frontier model one `bash` tool and lets it manage its own context.
 This image wraps it in kagent's private runtime contract, so a kagent `Agent` can use
@@ -12,7 +12,7 @@ FreeHand the way it uses the built-in kagent, Codex and Claude harnesses.
 The image holds two programs:
 
 - `kagent-freehand`, a Go adapter built on kagent's own harness packages (pinned to
-  the `v1.0.1` commit). It serves A2A over gRPC on port 80 and `/readyz` on port
+  the `v1.1.0` commit). It serves A2A over gRPC on port 80 and `/readyz` on port
   8081, and stores tasks through the control plane's TaskStore.
 - FreeHand, pinned to one commit and installed with a uv-managed CPython on
   Debian bookworm. Substrate's gVisor checkpoint/restore supports bookworm's glibc.
